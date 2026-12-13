@@ -44,7 +44,7 @@ export function addScenarioActors(parent, material) {
     const rest={};Object.entries(bones).forEach(([k,b])=>rest[k]=b.quaternion.clone());actors.push({index,bones,rest});
   }));
   const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
-  return {update(t,state){
+  return {get count(){return actors.length;},update(t,state){
     const phase=Math.max(0,t-3),turn=smooth((phase-1)/1.2),second=smooth((phase-5)/1.3);
     for(const a of actors){
       const chapter=state?.index??0,time=state?.time??phase;

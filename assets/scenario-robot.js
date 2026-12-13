@@ -2,6 +2,7 @@
 // Work in the source GLB rest-world frame; adapt the whole rig to the cabin once.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildEyeSurface } from './scenario-eye-surface.js';
 const DEG=Math.PI/180;
 function about(axis,angle,p){return new THREE.Matrix4().makeTranslation(...p).multiply(axis==='y'?new THREE.Matrix4().makeRotationY(angle*DEG):new THREE.Matrix4().makeRotationZ(angle*DEG)).multiply(new THREE.Matrix4().makeTranslation(...p.map(v=>-v)));}
 export function computeStageMatrices(m,rig){
@@ -26,13 +27,32 @@ export async function loadSourceRobot(parent,center,material){
  }
  const railGhost=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28,depthWrite:false,side:THREE.FrontSide,toneMapped:false});
  for(const p of parts){root.add(p.mesh);p.mesh.material=p.node===143?railGhost:material;p.mesh.matrixAutoUpdate=false;p.mesh.matrix.copy(p.rest);}
- // Seat each LED on the actual shell at the source calibration's Y/Z coordinates.
- const shell=parts.find(p=>p.node===135),eyes=[];
- if(shell){root.updateMatrixWorld(true);const shellLocal=new THREE.Mesh(shell.mesh.geometry,material);shellLocal.matrixAutoUpdate=false;shellLocal.matrix.copy(shell.rest);shellLocal.updateMatrixWorld(true);
- const ray=new THREE.Raycaster(),geometry=new THREE.SphereGeometry(.00085,6,4),ink=new THREE.MeshBasicMaterial({color:0xf2f2f6,toneMapped:false});
- rig.eyes.forEach((eye,side)=>eye.pixels.forEach(pixel=>{const [,y,z]=pixel.worldPositionMeters;ray.set(new THREE.Vector3(.3,y,z),new THREE.Vector3(-1,0,0));const hit=ray.intersectObject(shellLocal,false)[0];if(!hit)return;const dot=new THREE.Mesh(geometry,ink);dot.position.copy(hit.point);dot.position.x+=.00035;dot.updateMatrix();const rest=dot.matrix.clone();dot.matrixAutoUpdate=false;root.add(dot);eyes.push({dot,rest,side,row:pixel.row,col:pixel.col});}));}
+ // Use the original simulator's fitted surface: raw rays fall into CAD LED holes.
+ const shell=parts.find(p=>p.node===135),eyes=[];let eyeMesh;
+ const eyeMatrix=new THREE.Matrix4(),hiddenEye=new THREE.Matrix4().makeScale(0,0,0);
+ if(shell){
+ const surface=buildEyeSurface([shell],rig);
+ const patch=new THREE.Mesh(surface.patch,material);
+ patch.matrixAutoUpdate=false;root.add(patch);
+ parts.push({mesh:patch,node:135,rest:new THREE.Matrix4()});
+ const geometry=new THREE.CircleGeometry(.00165,16);
+ const ink=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,side:THREE.FrontSide});
+ eyeMesh=new THREE.InstancedMesh(geometry,ink,128);eyeMesh.count=0;eyeMesh.frustumCulled=false;eyeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(eyeMesh);
+ rig.eyes.forEach((eye,side)=>eye.pixels.forEach(pixel=>{
+   const [,y,z]=pixel.worldPositionMeters,q=surface.sample(y,z);if(!q)return;
+   const dot=new THREE.Mesh(geometry,ink);
+   dot.position.fromArray(q.pos).addScaledVector(q.normal,.00095);
+   dot.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),q.normal);
+   dot.updateMatrix();const rest=dot.matrix.clone();dot.matrixAutoUpdate=false;
+   eyes.push({rest,side,row:pixel.row,col:pixel.col});eyeMesh.setMatrixAt(eyeMesh.count++,hiddenEye);
+ }));}
  return {root,parts,update(state,sample){const tracks=state.sequence.tracks;const motion=Object.fromEntries(['railX','liftY','bodyYaw','yawY','tiltZ'].map(k=>[k,sample(tracks.motion[k],state.time)]));const stages=computeStageMatrices(motion,rig);
  for(const p of parts){p.mesh.matrix.multiplyMatrices(stages[rig.owner[p.node]||'fixedRail'],p.rest);p.mesh.matrixWorldNeedsUpdate=true;}
- for(const e of eyes){const rows=sample(tracks.eyes[e.side===0?'left':'right'],state.time);e.dot.visible=Array.isArray(rows)&&!!(rows[e.row]&(1<<(7-e.col)));e.dot.matrix.multiplyMatrices(stages.tilt,e.rest);e.dot.matrixWorldNeedsUpdate=true;}
+ const rowsBySide=[sample(tracks.eyes.left,state.time),sample(tracks.eyes.right,state.time)];
+ for(let i=0;i<eyes.length;i++){
+   const e=eyes[i],rows=rowsBySide[e.side],on=Array.isArray(rows)&&!!(rows[e.row]&(1<<(7-e.col)));
+   eyeMesh.setMatrixAt(i,on?eyeMatrix.multiplyMatrices(stages.tilt,e.rest):hiddenEye);
+ }
+ if(eyeMesh)eyeMesh.instanceMatrix.needsUpdate=true;
  }};
 }

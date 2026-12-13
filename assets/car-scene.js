@@ -9,7 +9,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const cv = document.getElementById('carCv');
 if (cv) {
-  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const mobile = matchMedia('(max-width: 640px)').matches;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !mobile, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 400);
@@ -88,6 +89,7 @@ if (cv) {
     const off = m.getBoundingClientRect().top - d.getBoundingClientRect().top; d.remove(); return off;
   };
   const drawStory = lines => {
+    if (mobile) return;   // 모바일에서는 같은 문구를 HTML 로 그린다
     const cvs = document.createElement('canvas'); cvs.width = 1400; cvs.height = 790; const x = cvs.getContext('2d'), fam = storyFam(), T = ty('story');
     x.clearRect(0, 0, cvs.width, cvs.height); x.fillStyle = dark ? '#F2F2F6' : '#35353b'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     const ls = (lines && lines.length ? lines : ["Here's how", 'I came to be.']);
@@ -103,6 +105,7 @@ if (cv) {
   const drvPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), drvMat); drvPlane.rotation.order = "YXZ"; drvPlane.rotation.x = -Math.PI / 2; drvPlane.renderOrder = 1; scene.add(drvPlane);
   let drvCW = 2000, drvCH = 600, drvFs = 150;
   const drawDriver = lines => {
+    if (mobile) return;
     const ls = (lines && lines.length ? lines : ["I'm a new kind of", "<b>'Driver'</b> for robotaxis"]);
     const cvs = document.createElement('canvas'), x = cvs.getContext('2d');
     const fam = uiFam(), T = ty('title');
@@ -117,7 +120,7 @@ if (cv) {
   };
   drawDriver(window.__drv);
 
-  const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');   // 새 차량 모델은 Draco 로 압축되어 있다
+  const draco = new DRACOLoader(); draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href);   // 새 차량 모델은 Draco 로 압축되어 있다
   new GLTFLoader().setDRACOLoader(draco).load('assets/car-nui.glb?v=11', gltf => {
     // 어떤 모델이 와도 같은 크기·방향으로 맞춘다 : 노드 변환을 굽고 → 긴 축을 X 로 → 길이 1.9 → 가운데 정렬
     gltf.scene.updateMatrixWorld(true);
@@ -134,8 +137,9 @@ if (cv) {
     if (FRONT_FLIP) model.rotation.y = Math.PI;
     group.add(model); group.updateMatrixWorld(true);
     // 모델 상단 중앙 = 천장 : 위에서 아래로 쏜 광선이 처음 닿는 지붕 높이를 구한다
-    const ray = new THREE.Raycaster(new THREE.Vector3(0, 3, 0), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(model)[0];
-    roofY = hit ? hit.point.y - .012 : geo.boundingBox.max.y - .02; groundY = geo.boundingBox.min.y - .04;
+    if (mobile) roofY = geo.boundingBox.max.y - .02;
+    else { const ray = new THREE.Raycaster(new THREE.Vector3(0, 3, 0), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(model)[0]; roofY = hit ? hit.point.y - .012 : geo.boundingBox.max.y - .02; }
+    groundY = geo.boundingBox.min.y - .04;
     floorY = geo.boundingBox.min.y + H * .22;
     const ceil = roofY, dy = ceil - .15 * kk;                               // 도넛 중심 높이
     kkG = kk; dev.scale.setScalar(kk); dev.position.set(0, 0, 0);
@@ -145,22 +149,29 @@ if (cv) {
     const pos = [], hh = []; [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1]].forEach(f => f.forEach(i => { pos.push(...V[i]); hh.push(hs[i]); }));
     cone.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cone.geometry.setAttribute('aH', new THREE.Float32BufferAttribute(hh, 1));
     textPlane.scale.setScalar(kk); textPlane.position.set(0, floorY + .004, 0);
+    if (mobile) renderer.compileAsync(scene, camera).catch(() => {});   // 첫 등장 전에 셰이더 준비
     render();
   }, undefined, err => console.warn('car load failed', err));
 
   const resize = () => {
     W = innerWidth; H = innerHeight;
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W, H, false);
+    renderer.setPixelRatio(Math.min(mobile ? 1.25 : 2, devicePixelRatio || 1)); renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix(); render();
   };
   addEventListener('resize', resize);
 
+  let lastMobileRender = -Infinity;
   const render = () => {
     if (!model) return;
     const { c, z2, z3, d } = P;
     const vis = (c > .001 || d > .001) && z3 < .995;
     cv.style.visibility = vis ? 'visible' : 'hidden';
     if (!vis) return;
+    if (mobile) {
+      const now = performance.now();
+      if (now - lastMobileRender < 33) return;   // 모바일에서는 3D 장면만 최대 30fps
+      lastMobileRender = now;
+    }
     const aspect = W / H, fov = 30 * Math.PI / 180, tn = Math.tan(fov / 2);
     const D1 = Math.max(4.2, 1.9 / (2 * tn * aspect * .58));             // 차 길이(1.9)가 가로의 약 58% 가 되는 거리
     const D2 = D1 * .42, D3 = (.92 * kkG) / ((aspect < 1 ? .9 : .7) * 2 * tn * aspect);   // 줌인 거리 · 바닥 글씨 사각형이 화면 가로의 70% 가 되는 거리
@@ -190,9 +201,10 @@ if (cv) {
     // 투명도
     const carOp = smooth(seg(c, 0, .12)) * (1 - smooth(seg(z3, .55, .95)));
     material.uniforms.uOpacity.value = carOp;
+    material.uniforms.uBodyOp.value = W <= 640 ? .55 : .16;   // 좁은 화면에서 작은 차체의 윤곽이 배경에 묻히지 않게
     devMat.uniforms.uOpacity.value = smooth(seg(c, .55, .95)) * (1 - smooth(seg(z3, .7, 1)));
     coneMat.uniforms.uOp.value = smooth(clamp(seg(z2, .72, 1) * .3 + seg(z3, 0, .4) * .7)) * (1 - smooth(seg(z3, .85, 1)));   // 줌인이 끝나가는 시점(장치가 화면 위쪽에 자리 잡을 때)부터 빛이 서서히 나오기 시작한다
-    textMat.opacity = smooth(seg(z3, .05, .65)) * (1 - smooth(seg(z3, .86, 1)));
+    textMat.opacity = mobile ? 0 : smooth(seg(z3, .05, .65)) * (1 - smooth(seg(z3, .86, 1)));
     // 마지막 HTML 글씨가 3D 바닥 글씨와 '같은 글씨'로 겹치도록, 지금 카메라에서 글씨가 화면에서 차지하는 크기를 CSS 변수로 넘긴다 (캔버스 글씨 124px 기준)
     const pxPerWorld = H / (2 * dist * tn);
     document.documentElement.style.setProperty('--storyFs', (storyFont * pxPerWorld * .92 * kkG / 1400).toFixed(2) + 'px');
@@ -202,7 +214,7 @@ if (cv) {
     const dk = (1 - smooth(d)) * Math.min(84, H * .12) / pxw0, azd = lerp(-Math.PI / 4, 0, turn);
     drvPlane.rotation.y = azd;                                                  // 문구는 항상 카메라 방향으로 정렬(처음 top view에서 똑바로 읽힘)
     drvPlane.position.set(Math.sin(azd) * dk, groundY, Math.cos(azd) * dk);
-    drvMat.opacity = smooth(d) * (1 - smooth(seg(c, .32, .8)));
+    drvMat.opacity = W <= 640 ? 0 : smooth(d) * (1 - smooth(seg(c, .32, .8)));   // 모바일 문구는 선명한 HTML 로 표시
     renderer.render(scene, camera);
   };
   // 다크모드 : 배경이 어두워지면 글씨 · 장치 · 차 선의 색을 밝게 바꾼다 (스위치처럼 한 번에)
@@ -214,6 +226,7 @@ if (cv) {
     drawStory(window.__story); drawDriver(window.__drv);
   };
   window.CarScene = {
+    get ready() { return !!model; },
     getColors() { return COL; },
     setColors(o) { for (const m in o) Object.assign(COL[m], o[m]); applyDark(); render(); },
     setDark(v) { v = !!v; if (v === dark) return; dark = v; applyDark(); render(); },

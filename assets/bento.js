@@ -12,9 +12,9 @@ const HOLD = 11, SCROLL0 = 43.9;   // 화면 높이 배수. HOLD : 화면에 고
 
 /* 탄성 값 : 감도를 바꾸려면 여기만 고친다 */
 const EL = {
-  k: 300, c: 36,                   // 분할 위치 스프링 (단단함, 감쇠). 감쇠비 c / (2 * sqrt(k)) 가 1 이면 튀지 않고 부드럽게 선다. 1 보다 낮추면 튄다
-  lead: .22,                       // 단계의 경계보다 이만큼 앞서 다음 단계로 넘어간다 (클수록 스크롤에 민감)
-  chain: .1, chainT: .24          // 앞 단계가 이만큼 자리 잡거나 이 시간(초)이 지나면 다음 단계로 (빠르게 스크롤하면 연달아 넘어간다)
+  k: 150, c: 25,                   // 분할 위치 스프링 (단단함, 감쇠). 감쇠비 c / (2 * sqrt(k)) 가 1 이면 튀지 않고 부드럽게 선다. 1 보다 낮추면 튄다
+  lead: .08,                       // 단계의 경계보다 이만큼 앞서 다음 단계로 넘어간다 (클수록 스크롤에 민감)
+  chain: .035, chainT: .75          // 앞 단계가 이만큼 자리 잡거나 이 시간(초)이 지나면 다음 단계로 (빠르게 스크롤하면 연달아 넘어간다)
 };
 
 /* 콘텐츠 풀 : 칸이 새로 나올 때마다 하나씩 꺼내 쓴다. */
@@ -176,6 +176,10 @@ if (root) {
       const clip = clips[clipIndex];
       video.poster = clip.poster;
       els[i].style.background = clip.background;
+      els[i].style.backgroundImage = `url("${clip.poster}")`;
+      els[i].style.backgroundPosition = clip.position || 'center center';
+      els[i].style.backgroundSize = c.fit === 'contain' ? 'contain' : 'cover';
+      els[i].style.backgroundRepeat = 'no-repeat';
       video.style.objectPosition = clip.position || 'center center';
       Object.assign(video.style, { left: '0px', top: '0px', width: '100%', height: '100%' });
       // Environmental shots include floor shadows; don't turn those shadows
@@ -244,10 +248,11 @@ if (root) {
 
     /* 단계 : 한 번에 한 단계씩. 앞 단계가 거의 자리 잡았거나 조금 지나면 다음 단계로 (빠르게 스크롤하면 연달아 넘어간다) */
     const err = Math.max(...KEYS[idx].map((v, k) => Math.abs(v - P[k])));
-    if (tgt !== idx && (err < EL.chain || tm - stepAt > EL.chainT)) { prev = idx; idx += Math.sign(tgt - idx); stepAt = tm; }
+    const closing = idx >= KEYS.length - 3 || tgt >= KEYS.length - 3;
+    if (tgt !== idx && (err < EL.chain || tm - stepAt > (closing ? .45 : EL.chainT))) { prev = idx; idx += Math.sign(tgt - idx); stepAt = tm; }
     if (tgt === idx && err < .004) prev = idx;
     /* 스프링 : 잘게 나눠 적분한다 */
-    const K = calm ? 400 : EL.k, C = calm ? 40 : EL.c;
+    const K = calm ? 400 : closing ? 180 : EL.k, C = calm ? 40 : closing ? 28 : EL.c;
     for (let t = dt; t > 0; t -= .008) {
       const h = Math.min(.008, t);
       for (let k = 0; k < P.length; k++) {
@@ -314,6 +319,6 @@ if (root) {
 
     });
   };
-  window.Bento = { HOLD, SCROLL0, get state() { return { idx, prev, tgt, P: P.map(v => +v.toFixed(3)) }; }, EL };   // 확인용
+  window.Bento = { HOLD, SCROLL0, steps: KEYS.length, get state() { return { idx, prev, tgt, P: P.map(v => +v.toFixed(3)) }; }, EL };   // 확인용
   requestAnimationFrame(frame);
 }

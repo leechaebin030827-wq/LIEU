@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-async function checkEntrance(preview = false, stalled = true, compositor = false) {
+async function checkEntrance(preview = false, stalled = true, compositor = false, mobile = false) {
   let clock = 0, animationCalls = 0, animationCancelled = false;
   const rendered = [];
   const canvas = {
@@ -23,12 +23,12 @@ async function checkEntrance(preview = false, stalled = true, compositor = false
   };
   if (compositor) canvas.animate = (keyframes, options) => {
     animationCalls++;
-    assert.equal(options.duration, 1600);
+    assert.equal(options.duration, 2400);
     assert.equal(keyframes[0].transform, 'translate3d(-50%, -105%, 0)');
     assert.equal(keyframes.at(-1).transform, 'translate3d(-50%, 0%, 0)');
     const start = clock;
     return {
-      get currentTime() { return Math.min(1600, clock - start); },
+      get currentTime() { return Math.min(2400, clock - start); },
       cancel() { animationCancelled = true; }
     };
   };
@@ -39,7 +39,7 @@ async function checkEntrance(preview = false, stalled = true, compositor = false
         : preview ? { src: `blob:preview-${id}` } : null,
       addEventListener() {}
     },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: query => ({ matches: mobile && query.includes('max-width') }),
     addEventListener(name) { assert.notEqual(name, 'pointermove', 'playback must not track the mouse'); },
     innerWidth: 1000, innerHeight: 800, scrollY: 0,
     Image: class {
@@ -58,16 +58,19 @@ async function checkEntrance(preview = false, stalled = true, compositor = false
     const now = frame * 1000 / 60;
     clock = now;
     environment.LieuHero.update(now, now / 1000);
+    if (mobile && canvas.dataset.pose === 'intro') {
+      assert.equal(canvas.style.transform, 'translate3d(-50%, 0px, 0)', 'mobile robot must stay connected to the top edge');
+    }
     await new Promise(setImmediate);
   }
   if (stalled) assert.equal(canvas.dataset.frame, '61');
   else {
     assert(rendered.some(src => src.endsWith('/0062.webp')), 'restore even-numbered frames');
-    assert(rendered.some(src => src.endsWith('/0417.webp')), 'play through the idle endpoint');
-    const end = rendered.findIndex(src => src.endsWith('/0417.webp'));
-    assert(rendered.slice(end + 1).some(src => src.endsWith('/0061.webp')), 'return continuously to the forward pose');
+    assert(rendered.some(src => src.endsWith('/0450.webp')), 'play through the idle endpoint');
+    const end = rendered.findIndex(src => src.endsWith('/0450.webp'));
+    assert.equal(canvas.dataset.frame, '450', 'hold the front pose after one look-around');
     const ids = rendered.map(src => Number(src.match(/(\d+)\.webp$/)[1]));
-    assert(ids.every(id => id <= 417), 'idle must never play the downward smile');
+    assert(ids.every(id => id <= 450), 'idle must never play the downward smile');
     for (let i = 1; i < ids.length; i++) assert(Math.abs(ids[i] - ids[i - 1]) <= 1, 'no pose cuts at loop boundaries');
     let before = Number(canvas.dataset.frame);
     environment.scrollY = 180;
@@ -76,8 +79,8 @@ async function checkEntrance(preview = false, stalled = true, compositor = false
       environment.LieuHero.update(i * 1000 / 60, i / 60);
       await new Promise(setImmediate);
       const after = Number(canvas.dataset.frame);
-      if (after >= 417) scrollSeen = true;
-      if (scrollSeen) assert(after >= 417 && after <= 471, 'scroll uses only its own clip');
+      if (after >= 450) scrollSeen = true;
+      if (scrollSeen) assert.equal(after, 450, 'departure must keep the front pose, without looking down');
       assert.equal(canvas.dataset.pose, 'scroll');
       const y = Number(canvas.style.transform.match(/,\s*(-?[\d.]+)px/)[1]);
       assert.equal(y, 0, 'scroll must not move the hero up or down');
@@ -94,8 +97,8 @@ async function checkEntrance(preview = false, stalled = true, compositor = false
   assert.equal(canvas.style.opacity, '1');
   assert.equal(canvas.style.transform, 'translate3d(-50%, 0.000px, 0)');
   if (compositor) {
-    assert.equal(animationCalls, 1);
-    assert(animationCancelled, 'handoff to scrolling must release the entrance animation');
+    assert.equal(animationCalls, mobile ? 0 : 1);
+    if (!mobile) assert(animationCancelled, 'handoff to scrolling must release the entrance animation');
   }
   console.log(`PASS: ${preview ? 'rewritten file-preview URLs' : 'relative URLs'} produce a visible hero despite stalled downloads`);
 }
@@ -109,5 +112,6 @@ async function main() {
   await checkEntrance(true);
   await checkEntrance(false, false);
   await checkEntrance(false, false, true);
+  await checkEntrance(false, true, true, true);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
