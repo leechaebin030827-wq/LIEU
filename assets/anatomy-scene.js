@@ -60,18 +60,18 @@ if (cv && ui) {
       pillar: ['Column and tilt', 'A central column holds everything together and carries the tilt axis, leaning the whole head forward or back.']
     },
     ko: {
-      _k: '루가 움직이는 원리',
-      drive: ['모터', '작은 모터가 피니언 기어를 돌립니다. 루가 고개를 돌리는 움직임은 여기서 시작됩니다.'],
-      ring: ['링 기어', '작은 피니언이 큰 링 기어와 맞물립니다. 회전 속도는 낮추고 힘은 높여, 몸체 아래쪽을 움직입니다.'],
-      bearing: ['베어링', '세 겹의 베어링이 링을 받쳐, 부드럽고 조용하게 회전하도록 돕습니다.'],
-      lower: ['하부 외장', '링 기어가 회전하면 아래쪽 외장이 함께 돌아갑니다. 위쪽 외장은 제자리를 유지합니다.'],
-      eyes: ['눈', '몸체를 따라 눈도 방향을 바꿉니다. 왼쪽과 오른쪽, 말을 건네는 승객을 향해 시선을 맞춥니다.'],
-      light: ['상태 표시등', '기둥을 두른 조명이 색과 움직임으로 루의 현재 상태를 전합니다.'],
-      projector: ['바닥 안내', '작은 프로젝터가 바닥에 안내를 비춥니다. 승객은 고개를 크게 돌리지 않고도 정보를 확인할 수 있습니다.'],
-      pillar: ['기둥과 기울임 구조', '중앙 기둥이 몸체를 지지합니다. 기둥에 연결된 회전축을 따라 머리 전체가 앞뒤로 기울어집니다.']
+      _k: 'LIEU가 고개를 돌리는 방법',
+      drive: ['모터', '시작은 작은 모터예요. 모터가 피니언이라는 작은 기어를 돌리고, 모든 움직임은 이 작은 회전에서 출발해요.'],
+      ring: ['링 기어', '피니언이 큰 링 기어와 맞물려요. 회전은 느려지고 힘은 커져서, 링이 아래쪽 전체를 움직일 수 있어요.'],
+      bearing: ['베어링', '3단 베어링이 링을 받쳐서, 회전이 부드럽고 조용하게 이어져요.'],
+      lower: ['아래쪽 외장', '링이 돌면 외장의 아래쪽이 함께 돌아요. 위쪽은 가만히 있고요.'],
+      eyes: ['눈', '그래서 눈도 함께 움직여요. 왼쪽, 그리고 오른쪽으로, 알아봐 줘야 할 사람을 향해 바라봐요.'],
+      light: ['빛', '기둥을 두른 빛의 링이 색과 움직임으로 지금 LIEU가 무엇을 하는지 알려줘요.'],
+      projector: ['투사', '작은 프로젝터가 승객이 이미 바라보는 바닥 위에 안내를 비춰줘요.'],
+      pillar: ['기둥과 틸트', '가운데 기둥이 모든 것을 붙잡고, 틸트 축으로 머리 전체를 앞뒤로 기울여요.']
     }
   };
-  const CAP = { en: ['X-ray scan', 'Structure', 'Exploded view'], ko: ['내부를 들여다보면', '내부 구조', '부품별 구조'] };
+  const CAP = { en: ['X-ray scan', 'Structure', 'Exploded view'], ko: ['엑스레이 스캔', '내부 구조', '분해'] };
   const lang = () => ((document.documentElement.lang || 'en').slice(0, 2) in COPY ? (document.documentElement.lang || 'en').slice(0, 2) : 'en');
 
   /* ── 렌더러 · 카메라 · 조명 ── */
@@ -227,7 +227,7 @@ if (cv && ui) {
   };
 
   /* ── 로드 : 장면에 가까워지면 (약 7화면 전) 미리 받는다 ── */
-  const draco = new DRACOLoader(); draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href);
+  const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
   const load = () => { if (loading) return; loading = true; const l = new GLTFLoader(); l.setDRACOLoader(draco); l.load('assets/lieu-anatomy.glb?v=1', build, undefined, e => { console.warn('anatomy glb', e); }); };
 
   /* ── 도입 사진 : 사진(정면을 보는 제품)에서 같은 구도의 3D 로 이어진다. 파일이 없으면 3D 만으로 시작한다 ── */
@@ -245,7 +245,7 @@ if (cv && ui) {
     const r = heroRect(), viewH = HERO.donutW * vh / (r.w * .98) / k, dist = viewH / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
     return { c: new THREE.Vector3(0, HERO.cy, 0), dist, az: HERO.az, el: HERO.el, side: 'left', shift: 0, shiftY: (k * (r.y + HERO.donutY * r.h) / vh - .5) * viewH };
   };
-  let fillK = 0, spT = 0, dropT = 0, spinT = 0, spinSettle = 0;   // dropT : 모델이 내려오는 정도, spinT : 도넛이 도는 정도 (둘 다 시간으로 재생된다)
+  let fillK = 0, spT = 0, dropT = 0, spinT = 0;   // dropT : 모델이 내려오는 정도, spinT : 도넛이 도는 정도 (둘 다 시간으로 재생된다)
      // spT : 엑스레이 · 라이트 모드 전환 (한 번에 스냅된다)
      // 틀이 화면을 채운 정도 (0 ~ 1)
   const zoomK = () => lerp(HERO.zoom0, 1, sm(seg(fillK, .5, 1)));   // 틀이 커지는 만큼 제품도 자연스럽게 커진다
@@ -253,7 +253,7 @@ if (cv && ui) {
   /* ── 글 : 지금 부품 하나만, 오른쪽에 번호 · 제목 · 한두 줄 ── */
   const cap = ui.querySelector('.an-cap'), box = ui.querySelector('.an-box'), nEl = ui.querySelector('.an-n'), hEl = ui.querySelector('.an-h'), pEl = ui.querySelector('.an-p');
   let shownPart = -1, shownLang = '';
-  const setCopy = (i, L) => { const c = COPY[L][PARTS[i].id]; nEl.textContent = `${String(i + 1).padStart(2, '0')} / ${String(PARTS.length).padStart(2, '0')}`; hEl.textContent = COPY.en[PARTS[i].id][0]; hEl.lang = 'en'; pEl.textContent = c[1]; shownPart = i; shownLang = L; };
+  const setCopy = (i, L) => { const c = COPY[L][PARTS[i].id]; nEl.textContent = `${String(i + 1).padStart(2, '0')} / ${String(PARTS.length).padStart(2, '0')}`; hEl.textContent = c[0]; pEl.textContent = c[1]; shownPart = i; shownLang = L; };
 
   /* ── 크기 ── */
   let vw = 0, vh = 0, mob = false, mg = 24, modelCx = 0, modelW = 0;   // modelCx : 부품 장면에서 모델 가운데가 놓일 가로 위치 (글이 서는 컬럼의 왼쪽 컬럼들의 가운데)
@@ -283,31 +283,22 @@ if (cv && ui) {
     if (ev) AN = (bn ? bn.SCROLL0 : 43.9) + (ev.y + ev.h + innerHeight * .1) / innerHeight + (bn ? bn.HOLD : 10) + .6;
     const y = scrollY / (innerHeight || 1), t = typeof window.__anatTS === 'number' ? window.__anatTS : y - AN;   // __anatTS : 디버그용으로 장면 진행값을 고정한다
     if ((y > AN - 8 || typeof window.__anatTS === 'number') && !loading) load();
-    const on = t > -4.6 && ready && (!window.Scenario || y < window.Scenario.start + .8);   // 끝 장면의 영상 자리가 올라가기 시작할 때부터 렌더 이미지 틀이 아래에서 올라온다
+    const on = t > -4.6 && ready && (!window.Scenario || y < window.Scenario.start + 1.3);   // 끝 장면의 영상 자리가 올라가기 시작할 때부터 렌더 이미지 틀이 아래에서 올라온다
     if (on !== activeNow) { activeNow = on; cv.style.visibility = ui.style.visibility = on ? 'visible' : 'hidden'; if (!on && bgEl) { bgEl.style.visibility = 'hidden'; if (grain) grain.setVisible(false); } }
     if (!on) return;
     tS = tS < -8 ? t : tS + (t - tS) * (1 - Math.exp(-dt * 9));   // 스크롤이 급해도 한 박자 부드럽게 따라간다
     const ts = tS, bf = window.__bentoFrame;   // bf : 그리드의 마지막 칸(실루엣 틀)의 위치와 크기
     fillK = bf ? clamp(bf.w * bf.h / (vw * vh)) : 0;
-    // Land the full silhouette frame first, then start the timed rotation.
-    { const entering = bf && bf.h / vh > .6, gone = !bf || bf.h / vh < .3;
-      const settled = bf && Math.abs(bf.x) < 2 && Math.abs(bf.y) < 2
-        && Math.abs(bf.w - vw) < 2 && Math.abs(bf.h - vh) < 2;
-      spinSettle = settled ? spinSettle + dt : 0;
+    // 순서 : 틀이 딱 스냅되어 자리를 잡으면 → 이미 반쯤 내려와 있던 모델이 마저 내려오고, 그동안 도넛이 돈다 (내려오는 것이 끝난 뒤에도 돌다가 멈춘다). 틀이 다시 줄어들면 처음으로 돌아간다
+    { const settled = bf && bf.h / vh > .6, gone = !bf || bf.h / vh < .3;
       if (ts > TL.scan[0]) { dropT = spinT = 1; }
-      else {
-        if (entering) dropT = Math.min(1, dropT + dt / .95);
-        if (spinSettle >= .18) spinT = Math.min(1, spinT + dt / 2.8);
-        if (gone) { dropT = spinT = spinSettle = 0; }
-      }
-    }
+      else if (settled) { dropT = Math.min(1, dropT + dt / .95); spinT = Math.min(1, spinT + dt / 2.8); }
+      else if (gone) { dropT = spinT = 0; } }
     spT += ((ts > TL.scan[0] ? 1 : 0) - spT) * (1 - Math.exp(-dt * 34));   // 틀이 꽉 차는 순간 스캔선이 훑는 대신 배경이 라이트로 바뀌며 곧바로 엑스레이가 된다 (약 0.1초)
-    const N = PARTS.length, ap = 1, sp = spT;
-    const closeStart=TL.parts+TL.len*N, close=eio(seg(ts,closeStart,closeStart+1.35));
-    const ex = eio(seg(ts, TL.explode[0], TL.explode[1]))*(1-close);
+    const N = PARTS.length, ap = 1, sp = spT, ex = eio(seg(ts, TL.explode[0], TL.explode[1]));
     const p = (ts - TL.parts) / TL.len - .5;   // 부품 i 의 한가운데가 p = i
     const fm = sm(seg(p, -.75, -.25)) * (1 - sm(seg(p, N - 1 + .2, N - 1 + .8)));   // 집중 모드 (나머지 부품이 흐려지는 정도)
-    cv.style.opacity = String(1-sm(seg(t,closeStart+1.4,closeStart+2.1)));   // 스캔선 위쪽만 그려지므로 스캔 전에는 아무것도 보이지 않는다
+    cv.style.opacity = '1';   // 스캔선 위쪽만 그려지므로 스캔 전에는 아무것도 보이지 않는다
 
     // 스캔선
     const scanning = false;
@@ -370,7 +361,6 @@ if (cv && ui) {
       const tn = Math.tan(THREE.MathUtils.degToRad(15)), dMin = Math.max(vh * P.W / (2 * tn * modelW * .9), vh * P.Hh / (2 * tn * vh * .82));
       P.dist = lerp(P.dist, Math.max(P.dist, dMin), fm);
     }
-    if(close>0)P=mixPose(P,{...poses.asm,az:poses.exp.az,shift:0},close);
     place(P);
     camera.updateMatrixWorld(true);
     // 실루엣 틀 : 그리드의 마지막 칸이다. 배경과 제품은 이 칸 안에만 그려지고, 칸이 화면 전체로 커지면 그대로 꽉 찬다
@@ -397,7 +387,7 @@ if (cv && ui) {
     const ci = ts < TL.scan[0] ? -1 : ts < TL.scan[1] ? 0 : ts < TL.explode[0] ? 1 : ts < TL.parts - .4 ? 2 : -1;
     const capA = ci < 0 ? 0 : Math.min(seg(ts, TL.scan[0] - .2, TL.scan[0] + .2), 1 - seg(ts, TL.parts - .7, TL.parts - .4));
     cap.style.opacity = capA.toFixed(3);
-    if (ci >= 0) cap.innerHTML = `<span lang="en">${CAP.en[ci]}</span>${ci === 0 ? `<b>${Math.round(sp * 100)}%</b>` : ''}`;
+    if (ci >= 0) cap.innerHTML = `<span>${CAP[L === 'ko' ? 'ko' : 'en'][ci]}</span>${ci === 0 ? `<b>${Math.round(sp * 100)}%</b>` : ''}`;
     const i = clamp(Math.round(p), 0, N - 1), a = p < -.6 || p > N - .4 ? 0 : 1 - sm(seg(Math.abs(p - i), .22, .48));   // a : 지금 부품이 또렷한 정도
     if (a > 0 && (i !== shownPart || L !== shownLang)) setCopy(i, L);
     box.style.opacity = a.toFixed(3); box.style.transform = `translateY(calc(-50% + ${((1 - a) * 22).toFixed(1)}px))`; box.style.filter = a < 1 ? `blur(${((1 - a) * 6).toFixed(1)}px)` : 'none';

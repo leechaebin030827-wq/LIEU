@@ -32,7 +32,7 @@
 #ht .tb .p:empty,#ht .tb .n:empty{display:none}
 #ht .tb .n{margin-top:var(--s-3);font:var(--w-regular) 10px/var(--lh-label) var(--font-ui);letter-spacing:var(--track-label);color:rgba(242,242,246,.5)}
 #ht .ln{display:block;overflow:hidden;padding:.1em 0 .16em;margin:-.1em 0 -.16em}
-#ht .ln i{display:block;font-style:normal;white-space:nowrap;will-change:transform;transform:translateY(110%)}
+#ht .ln i{display:block;font-style:normal;will-change:transform;transform:translateY(110%)}
 #ht .tb em{font-style:normal;color:var(--ht-acc)}
 
 #ht .ht-ct{position:absolute;right:var(--margin);bottom:calc(var(--margin) * .8);font:var(--w-regular) 11px/var(--lh-label) var(--font-ui);letter-spacing:var(--track-label);color:rgba(242,242,246,.55);font-variant-numeric:tabular-nums}
@@ -48,9 +48,10 @@
 #ht .ht-eh .ch i{display:block;font-style:normal;will-change:transform;transform:translateY(100%)}
 #ht .ht-eh .ch.sp{width:.26em}
 #ht .ht-ep .tx>span{white-space:nowrap}
-#ht .ht-vid{position:absolute;left:0;top:0;overflow:hidden;background:#E4E5E8 url('render-scenes/environment01.jpg') center/cover no-repeat;border-radius:6px;opacity:0}
-#ht .ht-vid video{display:block;width:100%;height:100%;object-fit:cover}
+#ht .ht-vid{position:absolute;left:0;top:0;background:#E4E5E8;border-radius:6px;opacity:0}
 
 /* Original promotion film inside the existing 16:9 frame. */
 #ht .ht-promo{overflow:hidden;pointer-events:auto}
 #ht .ht-promo video{display:block;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:auto}
+
+@media(max-width:640px){#ht .ht-vid{background:#E4E5E8 url('render-scenes/environment01.jpg') center/cover no-repeat}}

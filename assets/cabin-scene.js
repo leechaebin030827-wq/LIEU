@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { addScenarioActors } from './scenario-actors.js?v=9';
-import { loadSourceRobot } from './scenario-robot.js?v=7';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { addScenarioActors } from './scenario-actors.js?v=8';
+import { loadSourceRobot } from './scenario-robot.js?v=4';
 import { createGrainient } from './grainient.js?v=1';
 
 export function createCabinScene(slot, { editable = true, interaction = false, progress = () => 0, director = null } = {}) {
@@ -17,32 +18,13 @@ if (!slot) return;
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 16 / 9, .02, 20), pivot = new THREE.Group(); scene.add(pivot);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = 1;
   const key = new THREE.DirectionalLight(0xffffff, .8); key.position.set(-.6, 1, .8); scene.add(key);
   const sil = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, toneMapped: false });   // 완전한 검정 실루엣 (조명 없음)
-  const draco = new DRACOLoader(); draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href);
+  const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
   let ready = false, actors = null, robot = null, signals = null, cabinCenter = new THREE.Vector3();
   new GLTFLoader().setDRACOLoader(draco).load('assets/cabin.glb?v=4', g => {
     g.scene.traverse(o => { if (o.isMesh) o.material = sil; });
-    // The cabin export omits the two posts joining each headrest to its backrest.
-    // Coordinates follow the cabin mesh's original millimetre space (NUI scales it to metres).
-    const seats = g.scene.getObjectByName('cabin');
-    if (seats) {
-      const supports = new THREE.Group(); supports.name = 'seat-headrest-supports';
-      const postGeometry = new THREE.CylinderGeometry(1.8, 1.8, 1, 12);
-      const up = new THREE.Vector3(0, 1, 0);
-      for (const side of [-1, 1]) for (const row of [-1, 1]) for (const offset of [-12, 12]) {
-        const x = side * 62 + offset;
-        const bottom = new THREE.Vector3(x, 201, row * 245);
-        const top = new THREE.Vector3(x, 223, row * 233);
-        const direction = top.clone().sub(bottom);
-        const post = new THREE.Mesh(postGeometry, sil);
-        post.position.copy(bottom).add(top).multiplyScalar(.5);
-        post.scale.y = direction.length();
-        post.quaternion.setFromUnitVectors(up, direction.normalize());
-        supports.add(post);
-      }
-      seats.add(supports);
-    }
     const box = new THREE.Box3().setFromObject(g.scene), c = box.getCenter(new THREE.Vector3());
     g.scene.position.sub(c); pivot.add(g.scene); cabinCenter.copy(c);
     if (interaction) {
@@ -83,19 +65,14 @@ if (!slot) return;
   });
   slot.addEventListener('pointerup', () => { drag = null; if (edit) slot.style.cursor = 'grab'; });
   addEventListener('wheel', e => { if (!edit || !slot.contains(e.target)) return; e.preventDefault(); e.stopImmediatePropagation(); cam.d *= Math.exp(e.deltaY * .001); info(); }, { passive: false, capture: true });
-  let lastProgress=NaN,lastRobot=null,lastActorCount=-1;
   let w = 0, h = 0, t0 = performance.now(), vis = true;
   const tick = now => {
     requestAnimationFrame(tick);
-    const o = +slot.style.opacity, r = slot.getBoundingClientRect(), on = !document.hidden && o > .01 && r.bottom > 0 && r.top < innerHeight && (!interaction || progress() < 3+director.sequenceDuration*.32+1.064);
+    const o = +slot.style.opacity, r = slot.getBoundingClientRect(), on = o > .01 && r.bottom > 0 && r.top < innerHeight;
     if (on !== vis) { vis = on; grain.setVisible(on); }
     if (!ready || !on) return;
-    const nw = Math.round(r.width), nh = Math.round(r.height), resized=nw!==w||nh!==h;
-    if (nw !== w || nh !== h) { w = nw; h = nh; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    const sceneProgress=progress(),actorCount=actors?.count??0;
-    const languageChanged=slot.dataset.renderLang!==document.documentElement.lang;slot.dataset.renderLang=document.documentElement.lang;
-    if(interaction && !languageChanged && !edit && sceneProgress>=3.8 && !resized && sceneProgress===lastProgress && robot===lastRobot && actorCount===lastActorCount)return;
-    lastProgress=sceneProgress;lastRobot=robot;lastActorCount=actorCount;
+    const nw = Math.round(r.width), nh = Math.round(r.height);
+    if (nw !== w || nh !== h) { w = nw; h = nh; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     const t = (now - t0) / 1000, k = edit ? 0 : 1;   // 편집 중에는 멈춘다
     const L = (a, b) => a + (b - a) * .18;
     pose.az = L(pose.az, cam.az); pose.el = L(pose.el, cam.el); pose.d = L(pose.d, cam.d); pose.px = L(pose.px, cam.px); pose.py = L(pose.py, cam.py);

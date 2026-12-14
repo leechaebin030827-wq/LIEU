@@ -13,7 +13,7 @@ const NS = 'http://www.w3.org/2000/svg', HALF = Math.PI / 2;
 
 // 도입 : 파란 공이 나타나 가로선 위를 오가다가 가운데로 오고, 거기서 세로선이 뻗어 그리드가 생긴 뒤 첫 칸 위치로 자리 잡는다
 const PRO = { in: [14.6, 15.8], hold: [15.8, 17.4], out: [17.4, 18.5] };   // 프로모션 영상 자리 : 아래에서 올라와(스크롤과 1:1) 가운데에 머물다가 위로 올라가 사라진다. 그 뒤에 휴먼 터치 장면이 이어진다
-const T = { end: [39.8, 43.9], show: 13.9, bg: [14.1, 14.5], ball: [18.5, 19.1], hline: [18.8, 19.6], slide: [19.3, 20.9], vline: [21.0, 21.7], settle: [21.7, 22.7], text0: [22.35, 22.7], s: [22.7, 26.1, 29.5], out: [31.7, 39.7] };   // 장면 3개 : I was born… / But a driver… / A warm welcome. · A quick heads-up. · A gentle reminder. (세 문장이 한 장면에 함께). out : 끝 장면 뒤 퇴장 (점이 가운데로 와서 가로선이 줄고, 위로 살짝 떴다가 아래로 떨어지며 라이트 모드로)
+const T = { end: [39.8, 43.9], show: 13.9, bg: [14.1, 14.5], ball: [18.5, 19.1], hline: [18.8, 19.6], slide: [19.3, 20.9], vline: [21.0, 21.7], settle: [21.7, 22.7], text0: [23.0, 23.6], s: [22.7, 26.1, 29.5], out: [31.7, 39.7] };   // 장면 3개 : I was born… / But a driver… / A warm welcome. · A quick heads-up. · A gentle reminder. (세 문장이 한 장면에 함께). out : 끝 장면 뒤 퇴장 (점이 가운데로 와서 가로선이 줄고, 위로 살짝 떴다가 아래로 떨어지며 라이트 모드로)
 const N = 3;
 // 허브 위치(화면 비율) · 이미지 칸 · 글 칸 : 데스크톱 / 모바일
 const LAY = {
@@ -29,35 +29,14 @@ const root = document.createElement('div'); root.id = 'ht';
 root.innerHTML = '<div class="ht-probe" style="position:absolute;visibility:hidden;height:0;width:var(--content);display:grid;column-gap:var(--gutter)"></div><div class="ht-bg"></div><div class="ht-cells"></div><svg class="ht-rail" aria-hidden="true"></svg><div class="ht-lt"></div><div class="ht-end"><div class="ht-eh"></div><div class="ht-ep"><i class="hr"></i><div class="tx"></div></div><div class="ht-ep"><i class="hr"></i><div class="tx"></div></div><div class="ht-vid"></div></div>';
 document.body.appendChild(root);
 const bg = root.querySelector('.ht-bg'), rail = root.querySelector('.ht-rail'), cellsEl = root.querySelector('.ht-cells'), lt = root.querySelector('.ht-lt'), endEl = root.querySelector('.ht-end'), ehEl = endEl.children[0], epA = endEl.children[1], epB = endEl.children[2], vidEl = endEl.children[3]; let endKey = '', ehL = [], aL = [], bL = [], et = 0, endIn = 0;   // et : 끝 장면의 시간 (초). 스크롤은 방아쇠일 뿐, 모션은 시간으로 흐른다 (obys 처럼 stagger + power3.out)
-const endVideo = document.createElement('video');
-endVideo.src = 'assets/render-scenes/environment01.mp4';
-endVideo.poster = 'assets/render-scenes/environment01.jpg';
-endVideo.muted = endVideo.defaultMuted = true;
-endVideo.loop = true; endVideo.playsInline = true; endVideo.preload = 'none';
-vidEl.appendChild(endVideo);
-let endVideoPlaying = false;
-const updateEndVideo = visible => {
-  const active = visible && !document.hidden;
-  if (active === endVideoPlaying) return;
-  endVideoPlaying = active;
-  if (active) endVideo.play().catch(() => {});
-  else endVideo.pause();
-};
 const promo = document.createElement('div'); promo.className = 'ht-promo'; cellsEl.after(promo);   // 16:9 프로모션 영상 자리 (검정)
 const promoVideo = document.createElement('video');
 promoVideo.src = 'assets/video/lieu-promotion-1102.mp4';
 promoVideo.poster = 'assets/video/lieu-promotion-1102.jpg';
 promoVideo.controls = true; promoVideo.muted = true; promoVideo.defaultMuted = true;
-promoVideo.playsInline = true; promoVideo.preload = 'metadata';
+promoVideo.playsInline = true; promoVideo.preload = 'none';
 promoVideo.setAttribute('aria-label', 'LIEU promotion film');
 promo.appendChild(promoVideo);
-const startTourFilm = () => {
-  promoVideo.currentTime = 0; promoVideo.muted = false;
-  promoVideo.play().catch(() => {
-    promoVideo.muted = true;
-    promoVideo.play().catch(() => {});
-  });
-};
 let promoActive = false;
 const updatePromoPlayback = visible => {
   const active = visible && !document.hidden;
@@ -67,7 +46,7 @@ const updatePromoPlayback = visible => {
   else promoVideo.pause();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { updatePromoPlayback(false); updateEndVideo(false); }
+  if (document.hidden) updatePromoPlayback(false);
 });
 
 const mk = (p, n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
@@ -116,8 +95,6 @@ const strip = arr => arr.join(' ').replace(/<[^>]+>/g, '');
 const wide = s => /[　-鿿가-힯]/.test(s);
 const blocks = [0, 1, 2].map(() => { const el = document.createElement('div'); el.className = 'tb'; el.innerHTML = '<div class="h"></div><div class="p"></div><div class="n"></div>'; root.appendChild(el); return { el, h: el.querySelector('.h'), p: el.querySelector('.p'), n: el.querySelector('.n'), fs: 0, w: 0 }; });
 function setText(t) {
-  endKey = '';
-  promoVideo.setAttribute('aria-label', document.documentElement.lang.startsWith('ko') ? '루 소개 영상' : 'LIEU promotion film');
   TX = t || FALLBACK;
   const H = [TX.s1, TX.s2b, TX.b.map(a => a.join(' '))], P = [null, [strip(TX.s2a)], null];   // 마지막 장면 : 세 문장이 한 블록의 세 줄로 위에서 아래로 함께 뜬다
   blocks.forEach((b, i) => {
@@ -127,7 +104,6 @@ function setText(t) {
   });
 }
 setText(TX);
-if (document.fonts) document.fonts.ready.then(() => { endKey = ''; });
 
 /* ── 레이아웃 ── */
 let vw = 0, vh = 0, mob = false, mg = 24, top = 88, G = 16;
@@ -205,7 +181,7 @@ function tick(now) {
   if (document.documentElement.lang !== LHlang) { LHlang = document.documentElement.lang; LH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lh-head')) || 1.15; blocks.forEach(b => { b.fs = 0; }); }   // 언어가 바뀌면 행간 토큰(한글 130%)을 다시 읽는다
   if (vw !== innerWidth || vh !== innerHeight) metrics();   // 창 크기가 바뀌었는데 resize 이벤트가 오지 않는 경우도 따라간다
   const y = scrollY / (vh || 1);
-  if (y < T.show) { updatePromoPlayback(false); updateEndVideo(false); if (root.style.visibility !== 'hidden') root.style.visibility = 'hidden'; init = false; return; }
+  if (y < T.show) { updatePromoPlayback(false); if (root.style.visibility !== 'hidden') root.style.visibility = 'hidden'; init = false; return; }
   root.style.visibility = 'visible';
   bg.style.opacity = eio(seg(y, T.bg[0], T.bg[1])).toFixed(3);
   {   // 프로모션 영상 자리 : 16:9, 화면 높이의 74% 안에 들어오는 크기, 가운데 정렬
@@ -274,35 +250,14 @@ function tick(now) {
     const Wv = mob ? Hv * 16 / 9 : Math.min(vwF, 1400), M = (vw - Wv) / 2;   // 데스크톱은 콘텐츠 폭 전체 (최대 1400px, 그보다 넓은 화면은 가운데 정렬), 마진은 그리드 기본 마진
     const cw = mob ? cwDef : Math.min(cwDef, Math.max(200, (Wv - hwS - 56 - cg) / 2));
     const E = window.__end;
-    const paragraphKey = E && JSON.stringify([E.h, E.a, E.b, LHlang, vw, vh, cw]);
-    if (E && endKey !== paragraphKey) {   // 문단을 실제 줄바꿈 단위로 쪼개 줄마다 마스크 리빌
-      endKey = paragraphKey; epA.style.width = epB.style.width = cw.toFixed(0) + 'px';
+    if (E && endKey !== E.h + vw + vh + cw) {   // 문단을 실제 줄바꿈 단위로 쪼개 줄마다 마스크 리빌
+      endKey = E.h + vw + vh + cw; epA.style.width = epB.style.width = cw.toFixed(0) + 'px';
       ehEl.textContent = E.h;
       [[epA, E.a], [epB, E.b]].forEach(([el, t]) => {
-        const tx = el.querySelector('.tx');
-        tx.style.width = cw.toFixed(0) + 'px';
-        // Measure whole words. Character spans combined with keep-all made Korean
-        // one unbroken line, which the reveal mask then clipped horizontally.
-        const probe = document.createElement('span');
-        probe.style.cssText = 'display:inline-block;white-space:nowrap';
-        tx.replaceChildren(probe);
-        const fits = text => { probe.textContent = text; return probe.getBoundingClientRect().width <= Math.floor(cw) - 2; };
-        const rows = []; let line = '';
-        for (const word of t.trim().split(/\s+/)) {
-          const candidate = line ? line + ' ' + word : word;
-          if (fits(candidate)) { line = candidate; continue; }
-          if (line) { rows.push(line); line = ''; }
-          // An unusually long word must still fit in a narrow mobile column.
-          for (const char of word) {
-            if (line && !fits(line + char)) { rows.push(line); line = ''; }
-            line += char;
-          }
-        }
-        if (line) rows.push(line);
-        tx.replaceChildren(...rows.map(text => {
-          const row = document.createElement('span'), inner = document.createElement('i');
-          row.className = 'ln'; inner.textContent = text; row.append(inner); return row;
-        }));
+        const tx = el.querySelector('.tx'), cj = wide(t), w = cj ? Array.from(t) : t.split(' ');
+        const meas = width => { tx.style.width = width.toFixed(0) + 'px'; tx.innerHTML = w.map(x => `<span>${x}</span>`).join(cj ? '' : ' '); const g = []; let ly = -1; [...tx.children].forEach(c => { if (c.offsetTop !== ly) { ly = c.offsetTop; g.push(''); } g[g.length - 1] += c.textContent + (cj ? '' : ' '); }); return g.map(x => x.trim()); };
+        const n = meas(cw).length; let lo = cw * .55, hi = cw; for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (meas(mid).length <= n) hi = mid; else lo = mid; }   // 줄 수는 그대로, 폭만 좁혀 줄 길이를 고르게 (들쭉날쭉 · 고아 줄 방지)
+        tx.innerHTML = lines(meas(hi));
       });
       aL = [...epA.querySelectorAll('.ln i')]; bL = [...epB.querySelectorAll('.ln i')];
     }
@@ -319,13 +274,11 @@ function tick(now) {
     epA.style.transform = `translate(${ax.toFixed(1)}px,${(py - sT).toFixed(1)}px)`; epB.style.transform = `translate(${bx.toFixed(1)}px,${(by2 - sT).toFixed(1)}px)`;
     epA.firstChild.style.transform = `scaleX(${pr(1.2, .9, eo3).toFixed(3)})`; epB.firstChild.style.transform = `scaleX(${pr(1.3, .9, eo3).toFixed(3)})`;
     const eoE = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);   // expo out : 처음에 빠르게 솟았다가 끝에서 길게 가라앉는다
-    const rl = (els, t0) => els.forEach((l, k) => { const stagger = Math.min(.09, Math.max(0, (3.35 - t0 - 1.35) / Math.max(1, els.length - 1))); const r = pr(t0 + k * stagger, 1.35, eoE), o = clamp(r * 2.2); l.style.transform = `translateY(${((1 - r) * 108).toFixed(2)}%)`; l.style.opacity = o.toFixed(3); l.style.filter = r < 1 ? `blur(${((1 - r) * 5).toFixed(1)}px)` : 'none'; });   // 줄마다 마스크 + 블러 + 페이드가 겹쳐 떠오른다
+    const rl = (els, t0) => els.forEach((l, k) => { const r = pr(t0 + k * .09, 1.35, eoE), o = clamp(r * 2.2); l.style.transform = `translateY(${((1 - r) * 108).toFixed(2)}%)`; l.style.opacity = o.toFixed(3); l.style.filter = r < 1 ? `blur(${((1 - r) * 5).toFixed(1)}px)` : 'none'; });   // 줄마다 마스크 + 블러 + 페이드가 겹쳐 떠오른다
     rl(aL, 1.3); rl(bL, 1.45);
     { const vt = mob ? by2 + epB.offsetHeight + 40 : ty + Math.max(epA.offsetHeight, epB.offsetHeight) + 56, vh2 = Hv, vw2 = Wv, vx = M, r = pr(2.1, 1.3, eioc);   // 16:9 : 남는 높이에 안 들어가면 비율을 지키며 줄이고 가운데 정렬   // 프로모션 영상 자리 (회색)
       vidEl.style.width = vw2.toFixed(0) + 'px'; vidEl.style.height = vh2.toFixed(0) + 'px'; vidEl.style.opacity = (clamp(r * 2) * (1 - eio(seg(sy, vh * .7, vh * 1.15)))).toFixed(3);
-      const vy = vt + (1 - r) * 48 - sy;
-      vidEl.style.transform = `translate(${vx.toFixed(1)}px,${vy.toFixed(1)}px)`;
-      updateEndVideo(r > .1 && vy < vh && vy + vh2 > 0);
+      vidEl.style.transform = `translate(${vx.toFixed(1)}px,${(vt + (1 - r) * 48 - sy).toFixed(1)}px)`;
       window.__endVid = { x: vx, y: vt, w: vw2, h: vh2 }; }   // 영상 자리의 (스크롤 전) 위치와 크기 : 다음 장면(렌더 이미지 틀)이 이 자리에 이어 붙는다
   }
   rail.style.opacity = (1 - seg(fallT, .7, .95)).toFixed(3);
@@ -351,14 +304,14 @@ function tick(now) {
   blocks.forEach((b, i) => {
     const d = u - i; let a = clamp(1 - Math.abs(d) / .6) * (1 - pIn); if (i === 0) a = Math.min(a, ti);
     if (a <= 0) { b.el.style.visibility = 'hidden'; return; }
-    const q = L.txt[i], g = quad(hx, hy, q), fs = uniFs();
+    const q = L.txt[i], g = quad(hx, hy, q), fs = uniFs(), w = Math.max(120, g[2]);
     const finalHub = hubPx(L.hub[i]), finalW = Math.max(120, quad(finalHub[0], finalHub[1], q)[2]);
-    const widthReveal = eio(seg(g[2] / finalW, .86, .98));
-    a *= widthReveal;   // 칸이 충분히 넓어진 뒤에 줄별 등장 시작
+    const reveal = mob ? eio(seg(g[2] / finalW, .86, .98)) : 1;
+    a *= reveal;
     if (a <= .001) { b.el.style.visibility = 'hidden'; return; }
     if (Math.abs(fs - b.fs) > .5) { b.fs = fs; b.el.style.setProperty('--fs', fs.toFixed(1) + 'px'); b.el.style.setProperty('--lh', (LHlang === 'ko' ? Math.round(fs * LH) : Math.round(fs * LH / 4) * 4) + 'px'); }
     const up = q === 'TL' || q === 'TR', ax = g[0], ay = up ? hy - G : hy + G;
-    b.el.style.visibility = 'visible'; b.el.style.width = finalW.toFixed(0) + 'px'; b.el.style.textAlign = 'left';
+    b.el.style.visibility = 'visible'; b.el.style.width = (mob ? finalW : w).toFixed(0) + 'px'; b.el.style.textAlign = 'left';
     b.el.style.transform = `translate(${ax.toFixed(1)}px,${ay.toFixed(1)}px) translate(0,${up ? -100 : 0}%)`;
     const dir = (i === 0 && ti < 1) || d < 0 ? 1 : -1;
     setLines(b.hl, a, dir); setLines(b.pl, clamp(a * 1.4 - .4), dir);
@@ -367,5 +320,5 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 
-window.HumanTouch = { setText, T, vidEl, promoVideo, startTourFilm, promoStop: (PRO.hold[0] + PRO.hold[1]) / 2 };
+window.HumanTouch = { setText, T, vidEl };
 })();
